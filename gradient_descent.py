@@ -1,43 +1,61 @@
+"""Visualize gradient descent on a periodic surface."""
+
+import argparse
+
 import numpy as np
-import matplotlib.pyplot as plt
+
 
 def z_function(x, y):
     return np.sin(5 * x) * np.cos(5 * y) / 5
 
+
 def calculate_derivative(x, y):
-   
-    dz_dx = np.cos(5 * x) * np.cos(5 * y)
-    dz_dy = -np.sin(5 * x) * np.sin(5 * y)
-    return dz_dx, dz_dy
+    return np.cos(5 * x) * np.cos(5 * y), -np.sin(5 * x) * np.sin(5 * y)
 
 
-x = np.linspace(-1, 1, 50)
-y = np.linspace(-1, 1, 50)
-X, Y = np.meshgrid(x, y)
-Z = z_function(X, Y)
+def descent_path(steps=200, learning_rate=0.01):
+    points = [(0.7, 0.4)]
+    for _ in range(steps):
+        x, y = points[-1]
+        dx, dy = calculate_derivative(x, y)
+        points.append((x - learning_rate * dx, y - learning_rate * dy))
+    return np.array(points).T
 
-current_pos = [0.7, 0.4] 
-learning_rate = 0.01
 
-fig = plt.figure(figsize=(10, 8))
-ax = fig.add_subplot(projection='3d')
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--output", help="Save the complete trajectory as an image")
+    args = parser.parse_args()
+    if args.output:
+        import matplotlib
+        matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    from matplotlib.animation import FuncAnimation
 
-for i in range(200): 
-    dz_dx, dz_dy = calculate_derivative(current_pos[0], current_pos[1])
-    
-    
-    current_pos[0] -= learning_rate * dz_dx
-    current_pos[1] -= learning_rate * dz_dy
-    current_z = z_function(current_pos[0], current_pos[1])
+    x, y = descent_path()
+    z = z_function(x, y)
+    grid = np.linspace(-1, 1, 50)
+    xx, yy = np.meshgrid(grid, grid)
+    fig = plt.figure(figsize=(10, 8))
+    ax = fig.add_subplot(projection="3d")
+    ax.plot_surface(xx, yy, z_function(xx, yy), alpha=0.45, cmap="viridis")
+    ax.set(xlabel="x", ylabel="y", zlabel="z")
+    line, = ax.plot([], [], [], color="purple", linewidth=2)
+    point, = ax.plot([], [], [], "o", color="magenta")
 
-   
-    ax.clear()
-    ax.plot_surface(X, Y, Z, alpha=0.6, cmap='viridis', antialiased=True)
-    ax.scatter(current_pos[0], current_pos[1], current_z, color='magenta', s=50, zorder=10)
-    
-    
-    ax.set_title(f"Step {i} | Z: {current_z:.4f}")
-    
-    plt.pause(0.001)
+    def draw(i):
+        line.set_data_3d(x[:i + 1], y[:i + 1], z[:i + 1])
+        point.set_data_3d(x[i:i + 1], y[i:i + 1], z[i:i + 1])
+        ax.set_title(f"Step {i} | z = {z[i]:.4f}")
 
-plt.show()
+    if args.output:
+        draw(len(z) - 1)
+        fig.savefig(args.output)
+    else:
+        animation = FuncAnimation(fig, draw, frames=len(z), interval=30, repeat=False)
+        plt.show()
+    plt.close(fig)
+
+
+if __name__ == "__main__":
+    main()
